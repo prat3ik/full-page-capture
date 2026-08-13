@@ -1,0 +1,204 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Full Page Capture — Result</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card: #131316;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --subtle: #71717a;
+      --ring: rgba(250, 250, 250, 0.3);
+      --destructive: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+    header h1 {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #meta {
+      font-size: 12px;
+      color: var(--subtle);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-right: 4px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    button:active { transform: translateY(0.5px); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .btn-primary { background: var(--text); color: #18181b; border: 1px solid transparent; }
+    .btn-primary:hover { background: #e4e4e7; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--card); border-color: var(--border-strong); }
+
+    /* ---------- loader card ---------- */
+    #loader {
+      max-width: 360px;
+      margin: 22vh auto 0;
+      padding: 20px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 12px;
+    }
+    .progress-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .progress-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 550;
+      font-size: 12.5px;
+    }
+    .spinner {
+      width: 13px;
+      height: 13px;
+      flex: none;
+      border: 1.5px solid var(--border-strong);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .track {
+      height: 4px;
+      border-radius: 99px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: var(--text);
+      transition: width 0.25s ease;
+    }
+    #loader-note {
+      margin: 10px 0 0;
+      font-size: 11.5px;
+      color: var(--subtle);
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+    #loader.error { border-color: rgba(248, 113, 113, 0.35); }
+    #loader.error #loader-note { color: var(--destructive); font-size: 12.5px; margin: 0; }
+
+    /* ---------- preview ---------- */
+    #stage {
+      display: flex;
+      justify-content: center;
+      padding: 24px 20px 48px;
+    }
+    #preview {
+      max-width: min(100%, 1100px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #preview.reveal { opacity: 1; transform: none; }
+    [hidden] { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </div>
+    <h1 id="title">Full Page Capture</h1>
+    <span id="meta"></span>
+    <button id="copy-img" class="btn-outline" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="8" width="14" height="14" rx="2"/>
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+      </svg>
+      Copy Image
+    </button>
+    <button id="dl-jpeg" class="btn-primary" disabled>Download JPEG</button>
+    <button id="dl-pdf" class="btn-outline" disabled>Download PDF</button>
+  </header>
+
+  <div id="loader">
+    <div class="progress-row">
+      <span class="progress-label"><span class="spinner" id="spinner"></span><span id="loader-label">Stitching capture</span></span>
+      <span id="loader-pct" style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">0%</span>
+    </div>
+    <div class="track" id="loader-track"><div class="fill" id="bar-fill"></div></div>
+    <p id="loader-note">Fetching frames…</p>
+  </div>
+
+  <div id="stage"><img id="preview" hidden></div>
+
+  <script src="lib/jspdf.umd.min.js"></script>
+  <script src="result.js"></script>
+</body>
+</html>

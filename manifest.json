@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Full Page Capture – Screenshot to JPEG & PDF",
+  "short_name": "Full Page Capture",
+  "version": "1.0.0",
+  "description": "Capture a full page screenshot in one click. Scrolls & stitches the entire page, then saves as JPEG or PDF. 100% local & private.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Capture full page",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
