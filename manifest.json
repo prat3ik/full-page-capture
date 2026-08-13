@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Full Page Capture \u2013 Screenshot to JPEG & PDF",
   "short_name": "Full Page Capture",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "homepage_url": "https://testdino.com",
   "description": "Capture a full page screenshot in one click. Scrolls & stitches the entire page, then saves as JPEG or PDF. 100% local & private.",
   "permissions": [

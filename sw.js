@@ -5,6 +5,12 @@
 // captureVisibleTab is rate-limited by Chrome (~2 calls/sec), so we space
 // captures out by this many milliseconds.
 const CAPTURE_INTERVAL_MS = 600;
+// Per-frame budget for lazy content to finish loading after each scroll.
+const SETTLE_MS = 3500;
+// Very high safety caps so pages that keep growing (infinite feeds) still
+// terminate eventually.
+const MAX_TOTAL_HEIGHT = 150000; // CSS px
+const MAX_FRAMES = 250;
 
 // Held in memory between capture completion and the result page asking for it.
 let lastCapture = null;
@@ -36,12 +42,14 @@ function reportProgress(done, total) {
 }
 
 async function captureFrame(windowId) {
+  // JPEG frames keep memory/message sizes manageable on very long captures.
+  const opts = { format: "jpeg", quality: 92 };
   // Retry once in case we still hit the rate limiter.
   try {
-    return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+    return await chrome.tabs.captureVisibleTab(windowId, opts);
   } catch (err) {
     await delay(1000);
-    return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+    return await chrome.tabs.captureVisibleTab(windowId, opts);
   }
 }
 
@@ -61,35 +69,49 @@ async function startCapture(format) {
   await sendToTab(tab.id, { type: "fpc-prepare" });
   const metrics = await sendToTab(tab.id, { type: "fpc-metrics" });
 
-  // Build the list of scroll positions: one viewport per step, with the
-  // final step pinned to the bottom of the page (it may overlap the
-  // previous one; the stitcher draws by absolute Y so overlap is fine).
-  const positions = [];
-  const { totalHeight, viewportHeight } = metrics;
-  for (let y = 0; y < totalHeight; y += viewportHeight) {
-    positions.push(Math.min(y, Math.max(0, totalHeight - viewportHeight)));
-    if (y + viewportHeight >= totalHeight) break;
-  }
-  const uniquePositions = [...new Set(positions)];
+  // Walk the page one viewport per step. The plan is dynamic rather than
+  // precomputed: lazy pages grow while we scroll, and each scroll response
+  // reports the current height so the loop extends itself to cover new
+  // content — up to the (very high) MAX_TOTAL_HEIGHT / MAX_FRAMES caps.
+  const viewportHeight = metrics.viewportHeight;
+  let totalHeight = metrics.totalHeight;
 
   const frames = [];
+  let lastShotAt = 0;
   try {
+    let targetY = 0;
     let prevY = -1;
-    for (let i = 0; i < uniquePositions.length; i++) {
-      const { y } = await sendToTab(tab.id, {
+    while (frames.length < MAX_FRAMES) {
+      const cap = Math.min(totalHeight, MAX_TOTAL_HEIGHT);
+      const res = await sendToTab(tab.id, {
         type: "fpc-scroll",
-        y: uniquePositions[i],
-        hideSticky: i > 0
+        y: Math.min(targetY, Math.max(0, cap - viewportHeight)),
+        hideSticky: frames.length > 0,
+        settleMs: SETTLE_MS,
+        // Watch the first frame a full second: the page may still be
+        // hydrating right after load with no observable signals yet.
+        observeMs: frames.length === 0 ? 1000 : 0
       });
+      const y = res.y;
+      if (res.totalHeight > totalHeight) totalHeight = res.totalHeight;
       // The page refused to scroll further (measured height was larger than
       // the truly reachable scroll range) — stop instead of stacking
       // duplicate frames; the stitcher crops the canvas to what was covered.
-      if (i > 0 && y <= prevY) break;
+      if (frames.length > 0 && y <= prevY) break;
       prevY = y;
-      if (i > 0) await delay(CAPTURE_INTERVAL_MS);
+      // Respect the capture rate limit, minus time already spent settling.
+      const wait = CAPTURE_INTERVAL_MS - (Date.now() - lastShotAt);
+      if (wait > 0) await delay(wait);
       const dataUrl = await captureFrame(tab.windowId);
+      lastShotAt = Date.now();
       frames.push({ y, dataUrl });
-      reportProgress(i + 1, uniquePositions.length);
+      const capNow = Math.min(totalHeight, MAX_TOTAL_HEIGHT);
+      reportProgress(
+        frames.length,
+        Math.max(frames.length, Math.ceil(capNow / viewportHeight))
+      );
+      if (y + viewportHeight >= capNow - 1) break; // reached the bottom
+      targetY = y + viewportHeight;
     }
   } finally {
     try {
@@ -98,6 +120,10 @@ async function startCapture(format) {
       // Tab may have navigated away mid-capture; nothing to restore.
     }
   }
+
+  // Reflect any growth that happened during capture so the stitcher sizes
+  // the canvas for the full covered content.
+  metrics.totalHeight = totalHeight;
 
   lastCapture = {
     frames,

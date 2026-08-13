@@ -12,6 +12,60 @@
   let hiddenEls = [];
   let styleEl = null;
   let stickyHidden = false;
+  let lastMutation = 0;
+  let mutationObserver = null;
+
+  function contentHeight() {
+    if (scroller) return scroller.scrollHeight;
+    return Math.max(
+      document.documentElement.scrollHeight,
+      document.body ? document.body.scrollHeight : 0
+    );
+  }
+
+  // Images near the viewport that haven't finished loading yet.
+  function pendingImages() {
+    let n = 0;
+    for (const img of document.images) {
+      if (img.complete || !img.src) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (r.bottom > -300 && r.top < window.innerHeight + 300) n++;
+    }
+    return n;
+  }
+
+  // Wait until the page looks stable. "Activity" is any DOM mutation,
+  // pending nearby image, or content-height change; we resolve once the
+  // page has been quiet for a while (or maxMs is reached). Lazy pages often
+  // hydrate on a delayed timer with no observable signal until it fires, so
+  // once a page shows late activity we require a longer quiet window for
+  // the rest of the capture. Static pages keep the fast path.
+  let sawLateActivity = false;
+  function settle(maxMs, minObserveMs) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      let lastH = contentHeight();
+      let lastActivity = start;
+      const tick = () => {
+        const now = performance.now();
+        const h = contentHeight();
+        if (h !== lastH || pendingImages() > 0) lastActivity = now;
+        if (lastMutation > lastActivity) lastActivity = lastMutation;
+        lastH = h;
+        if (lastActivity - start > 300) sawLateActivity = true;
+        const elapsed = now - start;
+        const quietFor = now - lastActivity;
+        const quietNeeded = sawLateActivity ? 900 : 250;
+        if ((quietFor >= quietNeeded && elapsed >= (minObserveMs || 0)) || elapsed >= maxMs) {
+          resolve();
+        } else {
+          setTimeout(tick, 150);
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(tick));
+    });
+  }
 
   // If the window itself can't scroll, find the largest visible element that
   // can — that's the page's real scroll container.
@@ -56,6 +110,17 @@
     };
     hiddenEls = [];
     stickyHidden = false;
+    lastMutation = 0;
+    sawLateActivity = false;
+    mutationObserver = new MutationObserver(() => {
+      lastMutation = performance.now();
+    });
+    mutationObserver.observe(document.body || document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true
+    });
   }
 
   function getMetrics() {
@@ -111,6 +176,10 @@
   }
 
   function restore() {
+    if (mutationObserver) {
+      mutationObserver.disconnect();
+      mutationObserver = null;
+    }
     for (const [el, vis] of hiddenEls) {
       el.style.visibility = vis;
     }
@@ -125,24 +194,20 @@
     scroller = null;
   }
 
-  function scrollTo(y, hideSticky) {
-    return new Promise((resolve) => {
-      if (hideSticky) hideStickyElements();
-      if (scroller) {
-        scroller.scrollTop = y;
-      } else {
-        window.scrollTo(0, y);
-      }
-      // Two animation frames + a short settle delay lets lazy-loaded
-      // images and layout shifts land before the capture is taken.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            resolve(scroller ? scroller.scrollTop : window.scrollY);
-          }, 150);
-        });
-      });
-    });
+  async function scrollTo(y, hideSticky, settleMs, observeMs) {
+    if (hideSticky) hideStickyElements();
+    if (scroller) {
+      scroller.scrollTop = y;
+    } else {
+      window.scrollTo(0, y);
+    }
+    await settle(settleMs || 3500, observeMs || 0);
+    return {
+      y: scroller ? scroller.scrollTop : window.scrollY,
+      // Report the current height too: lazy pages grow while we scroll and
+      // the capture loop extends itself to cover the new content.
+      totalHeight: contentHeight()
+    };
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -155,9 +220,7 @@
         sendResponse({ ok: true });
         return false;
       case "fpc-scroll":
-        scrollTo(msg.y, msg.hideSticky).then((actualY) =>
-          sendResponse({ y: actualY })
-        );
+        scrollTo(msg.y, msg.hideSticky, msg.settleMs, msg.observeMs).then(sendResponse);
         return true; // async response
       case "fpc-restore":
         restore();
