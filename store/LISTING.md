@@ -70,6 +70,8 @@ Your screenshots NEVER leave your computer.
 Most screenshot tools only grab what's visible on your screen. Full Page Capture takes a scrolling screenshot of the complete webpage and gives you both image AND document formats — a full page screen capture and a webpage-to-PDF converter in one lightweight extension.
 
 Keywords: full page screenshot, screen capture, entire page screenshot, scrolling screenshot, webpage to PDF, save page as PDF, save page as image, screenshot tool, capture webpage, screenshot to JPEG.
+
+🦖 Built by the team at TestDino → https://testdino.com
 ```
 
 > Note: the trailing "Keywords:" line is optional — it reads naturally enough to keep,
@@ -106,6 +108,39 @@ capture of a well-known public page (e.g. Wikipedia) so users see actual output.
 - **Are you using remote code?** No
 - **Data usage:** check **none** of the data types — the extension collects no data.
 - Certify the disclosures.
+
+---
+
+## Getting the testdino.com backlink (verified publisher domain)
+
+The Web Store listing links to your site once you verify the domain — email host
+(Zoho) is irrelevant; verification is DNS-based. One-time setup:
+
+1. **Google account on your Zoho address** (skip if you already have one):
+   [accounts.google.com/signup](https://accounts.google.com/signup) →
+   **"Use my current email address instead"** → enter `you@testdino.com` →
+   confirm with the code sent to your Zoho inbox. No Gmail needed.
+2. **Register that account** as the CWS developer account ($5) so the
+   publisher identity belongs to the domain, not a personal Gmail.
+3. **Verify testdino.com in Search Console**:
+   [search.google.com/search-console](https://search.google.com/search-console)
+   → Add property → **Domain** → copy the TXT record → add it wherever
+   testdino.com DNS lives (Cloudflare/GoDaddy/registrar — NOT Zoho mail
+   settings, unless Zoho is also your DNS host) → Verify.
+4. **Link it in the dashboard**: CWS dev console → **Account** → verified
+   sites appear automatically (same Google account) → set
+   **testdino.com** as the item's **Official URL**, and set the publisher
+   display name (e.g. "TestDino").
+5. Support email can be your Zoho address — it just gets a confirmation code.
+
+Result: the listing shows **"Offered by testdino.com"** with a website link
+and a verified-publisher checkmark on a `chromewebstore.google.com` page.
+
+⚠️ Honest SEO note: the direct ranking value of that link is debated (Google
+wraps/nofollows many of its own outbound links). Its reliable value is brand
+trust, the verified badge, and referral traffic — plus the listing itself
+ranking in Google search for "full page screenshot" queries, which points
+users at your brand. Treat it as a trust asset, not a PageRank hack.
 
 ---
 
