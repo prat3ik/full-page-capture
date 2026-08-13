@@ -56,6 +56,9 @@ async function startCapture(format) {
 
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
 
+  // prepare() before metrics: it hides scrollbars (which changes widths)
+  // and detects the real scroll container that metrics are based on.
+  await sendToTab(tab.id, { type: "fpc-prepare" });
   const metrics = await sendToTab(tab.id, { type: "fpc-metrics" });
 
   // Build the list of scroll positions: one viewport per step, with the
@@ -69,16 +72,20 @@ async function startCapture(format) {
   }
   const uniquePositions = [...new Set(positions)];
 
-  await sendToTab(tab.id, { type: "fpc-prepare" });
-
   const frames = [];
   try {
+    let prevY = -1;
     for (let i = 0; i < uniquePositions.length; i++) {
       const { y } = await sendToTab(tab.id, {
         type: "fpc-scroll",
         y: uniquePositions[i],
         hideSticky: i > 0
       });
+      // The page refused to scroll further (measured height was larger than
+      // the truly reachable scroll range) — stop instead of stacking
+      // duplicate frames; the stitcher crops the canvas to what was covered.
+      if (i > 0 && y <= prevY) break;
+      prevY = y;
       if (i > 0) await delay(CAPTURE_INTERVAL_MS);
       const dataUrl = await captureFrame(tab.windowId);
       frames.push({ y, dataUrl });

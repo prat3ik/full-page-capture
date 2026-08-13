@@ -40,7 +40,9 @@ loading scripts from CDNs. Pages taller than the PDF page-size limit
 ## Known limitations
 
 - Browser-internal pages (`chrome://`, the Web Store) can't be captured — Chrome blocks all extensions there.
-- Pages that scroll inside an inner container (not the window) capture only the window-scrolled content.
+- App-style pages that scroll inside an inner container (docs sites, dashboards) are supported:
+  the extension detects the real scroll container and captures its full content, cropping out
+  fixed chrome like sidebars. Pages with *multiple* independent scroll areas capture the largest one.
 - Extremely tall pages are downscaled to fit Chrome's canvas size limits (~32,700 px).
 - Chrome rate-limits captures to ~2/sec, so very long pages take a few seconds.
 

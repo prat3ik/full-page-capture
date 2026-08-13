@@ -87,13 +87,21 @@ async function stitch(capture) {
 
   const firstImg = await loadImage(frames[0].dataUrl);
   // Effective device-pixel scale: how many image pixels per CSS pixel.
-  // Derived from the actual capture rather than devicePixelRatio, since
-  // browser zoom changes it.
-  let scale = firstImg.height / metrics.viewportHeight;
+  // Derived from the captured width (innerWidth has no browser-chrome
+  // ambiguity, unlike height) rather than devicePixelRatio, since browser
+  // zoom changes it.
+  const imgScale = firstImg.width / metrics.winW;
+  // The region of each frame to keep: the scroll container's visible box
+  // for app-style pages, or the whole viewport for window-scrolled pages.
+  const rect = metrics.rect;
 
-  cssWidth = metrics.viewportWidth;
-  cssHeight = metrics.totalHeight;
+  cssWidth = rect.w;
+  // If scrolling stalled early (page height was overestimated), crop the
+  // canvas to what the frames actually cover instead of leaving blank space.
+  const maxY = Math.max(...frames.map((f) => f.y));
+  cssHeight = Math.min(metrics.totalHeight, maxY + rect.h);
 
+  let scale = imgScale;
   let outWidth = Math.round(cssWidth * scale);
   let outHeight = Math.round(cssHeight * scale);
 
@@ -109,18 +117,19 @@ async function stitch(capture) {
   canvas.width = outWidth;
   canvas.height = outHeight;
   const ctx = canvas.getContext("2d");
+  // White base so any uncovered sliver exports as white, not JPEG-black.
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, outWidth, outHeight);
 
   for (let i = 0; i < frames.length; i++) {
     const frame = frames[i];
     const img = i === 0 ? firstImg : await loadImage(frame.dataUrl);
-    const imgScale = img.height / metrics.viewportHeight;
-    // Crop any scrollbar sliver on the right by only sampling the CSS width.
-    const srcW = Math.min(img.width, cssWidth * imgScale);
+    const fScale = img.width / metrics.winW;
     ctx.drawImage(
       img,
-      0, 0, srcW, img.height,
+      rect.x * fScale, rect.y * fScale, rect.w * fScale, rect.h * fScale,
       0, Math.round(frame.y * scale),
-      Math.round(cssWidth * scale), Math.round(metrics.viewportHeight * scale)
+      Math.round(rect.w * scale), Math.round(rect.h * scale)
     );
     setLoaderProgress(i + 1, frames.length, `Assembling frame ${i + 1} of ${frames.length}…`);
     await nextFrame(); // let the loader bar paint between frames
